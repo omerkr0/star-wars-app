@@ -1,10 +1,12 @@
 import { useContext } from 'react'
 import { StarshipContext } from '../contexts/StarshipContext'
+import { useLanguage } from '../i18n/LanguageContext'
 
 export default function CatalogStatus() {
-  const { status, starships, fetchedAt, error, retry } = useContext(StarshipContext)
-  if (status === 'loading') return <div className="state-panel" role="status"><div className="signal-loader" aria-hidden="true" /><h2>Connecting to the archives…</h2><p>Retrieving the starship catalog.</p></div>
-  if (status === 'error') return <div className="state-panel warning" role="alert"><h2>{starships.length ? 'Showing saved catalog' : 'Catalog unavailable'}</h2><p>{error}</p>{starships.length > 0 && fetchedAt && <p className="muted">Last updated: {new Date(fetchedAt).toLocaleString()}</p>}<button type="button" className="action primary" onClick={retry}>Retry connection</button></div>
-  if (status === 'refreshing') return <p className="muted refresh-status" role="status">Showing saved catalog while checking for updates…</p>
+  const { status, starships, fetchedAt, retry } = useContext(StarshipContext)
+  const { t, lang } = useLanguage()
+  if (status === 'loading') return <div className="state-panel" role="status"><div className="signal-loader" aria-hidden="true"/><h2>{t('connecting')}</h2><p>{t('retrieving')}</p></div>
+  if (status === 'error') return <div className="state-panel warning" role="alert"><h2>{t(starships.length ? 'savedCatalog' : 'unavailable')}</h2><p>{t('networkError')}</p>{starships.length > 0 && fetchedAt && <p className="muted">{t('lastUpdated')}: {new Date(fetchedAt).toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-US')}</p>}<button type="button" className="action primary" onClick={retry}>{t('retry')}</button></div>
+  if (status === 'refreshing') return <p className="muted refresh-status" role="status">{t('refreshing')}</p>
   return null
 }

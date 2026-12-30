@@ -13,12 +13,13 @@ export function numericField(value) {
   return /^\d+(\.\d+)?$/.test(text) ? Number(text) : null
 }
 
-export function filterCatalog(ships, { query = '', shipClass = '', order = 'name', saved = false, favorites = [] } = {}) {
-  const term = query.trim().toLowerCase()
+export function filterCatalog(ships, { query = '', shipClass = '', order = 'name', saved = false, favorites = [], classLabel = value => value, locale = 'en' } = {}) {
+  const norm = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/ı/g,'i')
+  const term = norm(query.trim())
   return ships.filter(ship => (
     (!saved || favorites.includes(ship.id)) &&
-    (!shipClass || field(ship.starship_class) === shipClass) &&
-    (!term || [ship.name, ship.model, ship.manufacturer, ship.starship_class].some(value => field(value).toLowerCase().includes(term)))
+    (!shipClass || field(ship.starship_class).toLowerCase() === shipClass.toLowerCase()) &&
+    (!term || [ship.name, ship.model, ship.manufacturer, ship.starship_class, classLabel(ship.starship_class)].some(value => norm(field(value)).includes(term)))
   )).sort((a, b) => {
     if (order === 'length' || order === 'hyperdrive') {
       const key = order === 'length' ? 'length' : 'hyperdrive_rating'
@@ -27,7 +28,7 @@ export function filterCatalog(ships, { query = '', shipClass = '', order = 'name
       if (left !== null && right === null) return -1
       if (left !== null && right !== null && left !== right) return order === 'length' ? right - left : left - right
     }
-    return a.name.localeCompare(b.name)
+    return a.name.localeCompare(b.name,locale)
   })
 }
 

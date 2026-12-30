@@ -9,7 +9,7 @@ An independent Star Wars fan project exploring starship records from [SWAPI](htt
 - Persistent local favorites and side-by-side comparison of up to three records, with direct comparison links.
 - Direct detail routes, including page reload and missing-record handling.
 - Single catalog request, abort/timeout handling, retry, sanitized data normalization and saved-catalog fallback if the API fails.
-- Accessible native controls, reduced-motion support and a responsive layout. Visual catalog cards use original CSS graphics rather than fetching third-party artwork.
+- Accessible native controls, reduced-motion support and a responsive layout. English and Turkish UI, saved language choice, the original Star Wars logo, ship artwork with local illustrated fallback, and responsive visuals for comparisons.
 
 ## Run locally
 
@@ -27,7 +27,7 @@ CI=true npm test -- --watchAll=false --runInBand
 npm run build
 ```
 
-Tests mock network responses rather than depending on live upstream availability. Only the external API's catalog data is used at runtime; no API keys or backend are needed. Netlify SPA redirects are included for direct routes.
+Tests mock network responses rather than depending on live upstream availability. No API keys or backend are needed. The original repository’s third-party artwork URLs are reused where available and visually plausible; known broken or mismatched mappings use original, clearly labeled illustrative schematics. No third-party artwork is downloaded or redistributed with this source. If linked artwork fails or is slow, the SVG schematic remains visible immediately. Proper ship and manufacturer names remain unchanged across languages; controls, metadata labels, common class names and units are localized. The UI defaults to browser language (Turkish when applicable, English otherwise) and remembers the selection in local storage. Netlify SPA redirects are included for direct routes.
 
 ## Stack
 
