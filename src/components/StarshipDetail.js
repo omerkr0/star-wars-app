@@ -1,61 +1,21 @@
 import { useContext } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { Link, useParams, useLocation } from 'react-router-dom'
 import { StarshipContext } from '../contexts/StarshipContext'
-import { Card, Button, Col, Row } from 'react-bootstrap'
-import images from '../json/images.json'
-import { motion } from 'framer-motion'
+import CatalogStatus from './CatalogStatus'
+import { ShipVisual } from './StarshipCard'
+import { field } from '../utils/catalog'
 
-function StarshipDetail() {
-  // StarshipContext'den starships objesi alınır
-  const { starships } = useContext(StarshipContext)
+export const specifications = [
+  ['model', 'Model'], ['manufacturer', 'Manufacturer'], ['starship_class', 'Class'], ['cost_in_credits', 'Cost (credits)'], ['length', 'Length (m)'], ['max_atmosphering_speed', 'Atmospheric speed'], ['crew', 'Crew'], ['passengers', 'Passengers'], ['cargo_capacity', 'Cargo capacity (kg)'], ['consumables', 'Consumables'], ['hyperdrive_rating', 'Hyperdrive rating'], ['MGLT', 'MGLT']
+]
 
-  // URL parametresinden id alınır
+export default function StarshipDetail() {
+  const { starships, status, favorites, toggleFavorite } = useContext(StarshipContext)
   const { id } = useParams()
-
-  // React Router navigate fonksiyonu alınır
-  const navigate = useNavigate()
-
-  // id'ye göre doğru starship bulunur
-  const starship = starships.find((starship) =>
-    starship.url.endsWith(`/${id}`),
-  )
-
-  // starship resmi images.json dosyasından alınır
-  const img = images.find((ship) => ship.name === starship.name)?.img
-
-  // Geri git butonu için click event handler fonksiyonu oluşturulur
-  const handleGoBack = () => {
-    navigate(-1)
-  }
-
-  return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-      <Row className="justify-content-center">
-        <Col xs={12} md={8} lg={'5'}>
-          <Card className="my-3 mx-1 p-3">
-            <Card.Title className="text-center mb-3">
-              {starship.name}
-            </Card.Title>
-            <Card.Img variant="top" src={img} alt={starship.name} />
-            <Card.Body>
-              <Card.Text>
-                {/* Starship özellikleri yazdırılır */}
-                Model: {starship.model} <br />
-                Max Atmosphering Speed: {starship.max_atmosphering_speed} <br />
-                Manufacturer: {starship.manufacturer} <br />
-                Crew: {starship.crew} <br />
-                Cargo Capacity: {starship.cargo_capacity} <br />
-              </Card.Text>
-              {/* Geri git butonuna click event handler fonksiyonu atanır */}
-              <Button variant="light" onClick={handleGoBack}>
-                Go Back
-              </Button>
-            </Card.Body>
-          </Card>
-        </Col>
-      </Row>
-    </motion.div>
-  )
+  const { state } = useLocation()
+  const ship = starships.find(value => value.id === id)
+  const back = state?.returnPath || '/'
+  return <main id="main-content" className="container detail-page"><Link className="back-link" to={back}>← Back to archive</Link><CatalogStatus/>
+    {ship ? <><section className="detail-hero"><ShipVisual ship={ship}/><div><p className="eyebrow accent">RECORD / {id.padStart(3, '0')}</p><h1>{ship.name}<span>.</span></h1><p>{field(ship.starship_class)} · {field(ship.model)}</p><button className="action primary" type="button" aria-pressed={favorites.includes(id)} onClick={() => toggleFavorite(id)}>{favorites.includes(id) ? '★ Remove from favorites' : '☆ Save to favorites'}</button></div></section><section className="spec-panel"><h2>Technical specifications</h2><dl className="spec-grid">{specifications.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{field(ship[key])}</dd></div>)}</dl></section></> : (status === 'ready' || (status === 'error' && starships.length > 0)) && <div className="state-panel"><h1>Record not found</h1><p>{status === 'error' ? 'This record is not in the saved catalog. Retry the connection to check the latest catalog.' : 'This record does not exist in the catalog.'}</p><Link to="/" className="action primary">Browse all ships</Link></div>}
+  </main>
 }
-
-export default StarshipDetail

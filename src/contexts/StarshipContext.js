@@ -1,75 +1,51 @@
 import { createContext, useState, useEffect } from 'react'
-import { getStarshipsByPage, loadMoreStarships } from '../api/api'
+import { getAllStarships, readCatalogCache, writeCatalogCache } from '../api/api'
+import { FAVORITES_KEY, readFavorites } from '../utils/catalog'
 
-// StarshipContext adında bir context oluşturuluyor
-const StarshipContext = createContext()
+export const StarshipContext = createContext()
 
-// StarshipContextProvider bileşeni, tüm starship verilerini ve arama özelliklerini içerir
-const StarshipContextProvider = (props) => {
-  // state'ler oluşturuluyor
-  const [starships, setStarships] = useState([]) // tüm starship verileri
-  const [searchTerm, setSearchTerm] = useState('') // arama sorgusu
-  const [currentPage, setCurrentPage] = useState(1) // mevcut sayfa numarası
-  const [hasMore, setHasMore] = useState(true) // daha fazla veri var mı
+export function StarshipContextProvider({ children }) {
+  const [initialCache] = useState(readCatalogCache)
+  const [starships, setStarships] = useState(initialCache?.ships || [])
+  const [fetchedAt, setFetchedAt] = useState(initialCache?.fetchedAt || null)
+  const [status, setStatus] = useState(initialCache ? 'refreshing' : 'loading')
+  const [error, setError] = useState(null)
+  const [attempt, setAttempt] = useState(0)
+  const [favorites, setFavorites] = useState(readFavorites)
+  const [compare, setCompare] = useState([])
 
-  // useEffect kullanarak, sayfa yüklendiğinde getStarshipsByPage fonksiyonu çağrılıyor
   useEffect(() => {
-    const getStarships = async () => {
-      const data = await getStarshipsByPage(1) // ilk sayfayı getirir
-      setStarships(data.results) // ilk sayfadan gemi verilerini alır
-      setCurrentPage(1) // sayfa numarasını 1 olarak set eder
-      setHasMore(data.next !== null) // daha fazla veri var mı kontrol eder
-    }
-    getStarships() // fonksiyonu çağırır
-  }, [])
+    const controller = new AbortController()
+    let active = true
+    // A timed-out request is treated as a recoverable failure, not a blank screen.
+    const timeout = setTimeout(() => controller.abort(), 12000)
+    getAllStarships(controller.signal).then(ships => {
+      if (!active) return
+      const now = Date.now()
+      setStarships(ships)
+      setFetchedAt(now)
+      setStatus('ready')
+      setError(null)
+      writeCatalogCache(ships, now)
+    }).catch(() => {
+      if (!active) return
+      setStatus('error')
+      setError('Could not reach the starship catalog. Check your connection and try again.')
+    }).finally(() => clearTimeout(timeout))
+    return () => { active = false; clearTimeout(timeout); controller.abort() }
+  }, [attempt])
 
-  // filteredStarships, searchTerm kullanarak arama sorgusuna göre filtrelenmiş starship'leri tutar
-  const filteredStarships = starships.filter((starship) => {
-    return (
-      starship.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      starship.model.toLowerCase().includes(searchTerm.toLowerCase())
-    )
-  })
+  useEffect(() => {
+    try { window.localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites)) } catch { /* Private mode is supported. */ }
+  }, [favorites])
 
-  // handleSearch, arama sorgusunu ayarlar
-  const handleSearch = (event) => {
-    setSearchTerm(event.target.value)
+  const toggleFavorite = id => setFavorites(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id])
+  const toggleCompare = id => setCompare(current => current.includes(id) ? current.filter(value => value !== id) : current.length < 3 ? [...current, id] : current)
+  const retry = () => {
+    setStatus(starships.length ? 'refreshing' : 'loading')
+    setError(null)
+    setAttempt(value => value + 1)
   }
 
-  // handleLoadMore, bir sonraki sayfadaki starship verilerini getirir
-  const handleLoadMore = async () => {
-    if (hasMore) {
-      // daha fazla veri var mı kontrol ediliyor
-      const data = await loadMoreStarships(currentPage)
-      setStarships((prevStarships) => [...prevStarships, ...data.results])
-      setCurrentPage(prevPage => prevPage + 1)
-      setHasMore(data.next !== null)
-    }
-  }
-
-  // handleSelect, verilen id'ye göre starship verisini döndürür
-  const handleSelect = (id) => {
-    return starships.find((starship) => starship.url.endsWith(`/${id}`))
-  }
-
-  // starshipContextValue, starship verilerini ve arama özelliklerini içeren bir objedir
-  const starshipContextValue = {
-    starships,
-    filteredStarships,
-    searchTerm,
-    currentPage,
-    hasMore,
-    handleSearch,
-    handleLoadMore,
-    handleSelect,
-  }
-
-  // StarshipContext.Provider, tüm bileşenlerin StarshipContext'i kullanmasına olanak tanır
-  return (
-    <StarshipContext.Provider value={starshipContextValue}>
-      {props.children}
-    </StarshipContext.Provider>
-  )
+  return <StarshipContext.Provider value={{ starships, status, error, fetchedAt, retry, favorites, toggleFavorite, compare, toggleCompare, clearCompare: () => setCompare([]) }}>{children}</StarshipContext.Provider>
 }
-
-export { StarshipContext, StarshipContextProvider }
