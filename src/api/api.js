@@ -1,42 +1,36 @@
-import axios from 'axios'
+const API_URL = 'https://swapi.info/api/starships'
+export const CACHE_KEY = 'starships:catalog:v1'
 
-const BASE_URL = 'https://swapi.info/api/'
+export function normalizeStarships(payload) {
+  if (!Array.isArray(payload) || !payload.length) throw new Error('The catalog response was empty or invalid.')
+  const ships = new Map()
+  for (const item of payload) {
+    const id = typeof item?.url === 'string' && item.url.match(/\/starships\/(\d+)\/?$/)?.[1]
+    if (!id || typeof item.name !== 'string' || !item.name.trim()) continue
+    ships.set(id, { ...item, id, name: item.name.trim(), model: typeof item.model === 'string' ? item.model : 'Unknown' })
+  }
+  if (!ships.size) throw new Error('The catalog did not contain any valid starships.')
+  return [...ships.values()]
+}
 
-// Tüm starship'leri almak için kullanılır (yeni API tek seferde tüm verileri döndürür).
-export const getAllStarships = async () => {
+export async function getAllStarships(signal) {
+  const response = await fetch(API_URL, { signal })
+  if (!response.ok) throw new Error(`Catalog request failed (${response.status}).`)
+  return normalizeStarships(await response.json())
+}
+
+export function readCatalogCache() {
   try {
-    const response = await axios.get(`${BASE_URL}starships`)
-    return response.data // Tüm starship verilerini döndürür.
-  } catch (error) {
-    console.error(error) // Hata durumunda hata mesajı yazdırır.
+    const value = JSON.parse(window.localStorage.getItem(CACHE_KEY))
+    if (!value || !Number.isFinite(value.fetchedAt)) return null
+    return { ships: normalizeStarships(value.ships), fetchedAt: value.fetchedAt }
+  } catch {
+    return null
   }
 }
 
-// Sayfalama özelliği kullanılarak belirli bir sayfadaki starship'leri almak için kullanılır.
-// Yeni API'de sayfalama yok, bu yüzden tüm verileri alıp client-side sayfalama yapıyoruz.
-export const getStarshipsByPage = async (page, pageSize = 8) => {
+export function writeCatalogCache(ships, fetchedAt) {
   try {
-    const allStarships = await getAllStarships()
-    const startIndex = (page - 1) * pageSize
-    const endIndex = startIndex + pageSize
-    const pageStarships = allStarships.slice(startIndex, endIndex)
-    
-    return {
-      results: pageStarships,
-      next: endIndex < allStarships.length ? `page-${page + 1}` : null,
-      count: allStarships.length
-    }
-  } catch (error) {
-    console.error(error) // Hata durumunda hata mesajı yazdırır.
-  }
-}
-
-// Daha fazla starship verisi yüklemek için kullanılır.
-// Yeni API'de sayfalama yok, bu yüzden client-side sayfalama yapıyoruz.
-export const loadMoreStarships = async (currentPage, pageSize = 8) => {
-  try {
-    return await getStarshipsByPage(currentPage + 1, pageSize)
-  } catch (error) {
-    console.error(error) // Hata durumunda hata mesajı yazdırır.
-  }
+    window.localStorage.setItem(CACHE_KEY, JSON.stringify({ ships, fetchedAt }))
+  } catch { /* Catalog remains usable if storage is unavailable. */ }
 }
